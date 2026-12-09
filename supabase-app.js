@@ -121,16 +121,21 @@
       displayMessage('Kon de gedeelde gegevens niet laden: ' + errText(error));
     }
   }
-  let recoveryMode = false;
+  const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+  const queryParams = new URLSearchParams(window.location.search);
+  let recoveryMode = hashParams.get('type') === 'recovery' || queryParams.get('type') === 'recovery';
+  function showRecoveryForm() {
+    recoveryMode = true;
+    gate.style.display = 'grid';
+    appShell.style.display = 'none';
+    authForm.style.display = 'none';
+    resetForm.style.display = 'block';
+    displayMessage('Kies een nieuw wachtwoord voor Kompas.');
+  }
+  // Detect recovery tokens before getSession() can restore an older signed-in session.
+  if (recoveryMode) showRecoveryForm();
   client.auth.onAuthStateChange((event) => {
-    if (event === 'PASSWORD_RECOVERY') {
-      recoveryMode = true;
-      gate.style.display = 'grid';
-      appShell.style.display = 'none';
-      authForm.style.display = 'none';
-      resetForm.style.display = 'block';
-      displayMessage('Kies een nieuw wachtwoord voor Kompas.');
-    }
+    if (event === 'PASSWORD_RECOVERY') showRecoveryForm();
   });
   forgotButton.addEventListener('click', async () => {
     const email = authForm.elements.email.value.trim();
@@ -170,3 +175,4 @@
     if (data.session) enterApp(data.session);
   });
 })();
+
