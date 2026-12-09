@@ -121,9 +121,13 @@
       displayMessage('Kon de gedeelde gegevens niet laden: ' + errText(error));
     }
   }
-  const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
-  const queryParams = new URLSearchParams(window.location.search);
-  let recoveryMode = hashParams.get('type') === 'recovery' || queryParams.get('type') === 'recovery';
+  function hasRecoveryCallback() {
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const queryParams = new URLSearchParams(window.location.search);
+    // Supabase can return recovery links as either implicit tokens or a PKCE `code`.
+    return hashParams.get('type') === 'recovery' || queryParams.get('type') === 'recovery' || queryParams.has('code');
+  }
+  let recoveryMode = hasRecoveryCallback();
   function showRecoveryForm() {
     recoveryMode = true;
     gate.style.display = 'grid';
@@ -171,7 +175,7 @@
   });
   client.auth.getSession().then(({ data, error }) => {
     if (error) { displayMessage('Aanmelden is niet gelukt: ' + errText(error)); return; }
-    if (data.session && recoveryMode) return;
+    if (data.session && (recoveryMode || hasRecoveryCallback())) return;
     if (data.session) enterApp(data.session);
   });
 })();
