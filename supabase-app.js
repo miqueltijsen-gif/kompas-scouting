@@ -2,6 +2,8 @@
   const config = window.KOMPAS_SUPABASE || {};
   const message = document.getElementById('authMessage');
   const authForm = document.getElementById('authForm');
+  const resetForm = document.getElementById('passwordResetForm');
+  const forgotButton = document.getElementById('forgotPassword');
   const gate = document.getElementById('authGate');
   const appShell = document.getElementById('appShell');
   if (!config.url || !config.publishableKey || !window.supabase?.createClient) {
@@ -119,6 +121,40 @@
       displayMessage('Kon de gedeelde gegevens niet laden: ' + errText(error));
     }
   }
+  let recoveryMode = false;
+  client.auth.onAuthStateChange((event) => {
+    if (event === 'PASSWORD_RECOVERY') {
+      recoveryMode = true;
+      gate.style.display = 'grid';
+      appShell.style.display = 'none';
+      authForm.style.display = 'none';
+      resetForm.style.display = 'block';
+      displayMessage('Kies een nieuw wachtwoord voor Kompas.');
+    }
+  });
+  forgotButton.addEventListener('click', async () => {
+    const email = authForm.elements.email.value.trim();
+    if (!email) { displayMessage('Vul eerst je e-mailadres in.'); return; }
+    displayMessage('Herstellink versturen...');
+    const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + window.location.pathname });
+    if (error) { displayMessage('Herstellink versturen mislukt. Probeer het later opnieuw.'); return; }
+    displayMessage('Als dit e-mailadres een Kompas-account heeft, sturen we een herstellink. Controleer je inbox.');
+  });
+  resetForm.addEventListener('submit', async e => {
+    e.preventDefault();
+    const fd = new FormData(resetForm);
+    const password = fd.get('password');
+    if (password !== fd.get('confirmPassword')) { displayMessage('De wachtwoorden zijn niet hetzelfde.'); return; }
+    displayMessage('Wachtwoord opslaan...');
+    const { error } = await client.auth.updateUser({ password });
+    if (error) { displayMessage('Wachtwoord wijzigen mislukt: ' + errText(error)); return; }
+    recoveryMode = false;
+    await client.auth.signOut();
+    location.hash = '';
+    resetForm.style.display = 'none';
+    authForm.style.display = 'block';
+    displayMessage('Wachtwoord aangepast. Meld je nu aan met je nieuwe wachtwoord.');
+  });
   authForm.addEventListener('submit', async e => {
     e.preventDefault();
     const fd = new FormData(authForm);
@@ -130,6 +166,7 @@
   });
   client.auth.getSession().then(({ data, error }) => {
     if (error) { displayMessage('Aanmelden is niet gelukt: ' + errText(error)); return; }
+    if (data.session && recoveryMode) return;
     if (data.session) enterApp(data.session);
   });
 })();
