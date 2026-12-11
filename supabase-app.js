@@ -173,6 +173,53 @@
     if (error) { displayMessage('Aanmelden mislukt. Controleer e-mailadres en wachtwoord.'); return; }
     await enterApp(data.session);
   });
+  const assistantForm = document.getElementById('assistantForm');
+  const assistantInput = document.getElementById('assistantInput');
+  const assistantLog = document.getElementById('assistantLog');
+  const assistantSend = document.getElementById('assistantSend');
+  function addChatMessage(text, role) {
+    const bubble = document.createElement('div');
+    bubble.className = 'chat-bubble ' + role;
+    bubble.textContent = text;
+    assistantLog.appendChild(bubble);
+    assistantLog.scrollTop = assistantLog.scrollHeight;
+    return bubble;
+  }
+  async function askAssistant(prompt) {
+    const message = prompt.trim();
+    if (!message || assistantSend.disabled) return;
+    addChatMessage(message, 'user');
+    assistantInput.value = '';
+    assistantSend.disabled = true;
+    assistantSend.textContent = 'Even denken…';
+    const pending = addChatMessage('Ik denk mee…', 'assistant');
+    try {
+      const { data, error } = await client.functions.invoke('kompas-assistant', { body: { message } });
+      if (error) {
+        let detail = error.message || 'De assistent kon niet antwoorden.';
+        try { const payload = await error.context?.json(); if (payload?.error) detail = payload.error; } catch {}
+        throw new Error(detail);
+      }
+      pending.textContent = data?.answer || 'Ik kreeg geen antwoord terug. Probeer het opnieuw.';
+    } catch (error) {
+      pending.textContent = error.message || 'De assistent is tijdelijk niet beschikbaar. Probeer het later opnieuw.';
+    } finally {
+      assistantSend.disabled = false;
+      assistantSend.textContent = 'Verstuur';
+      assistantInput.focus();
+      assistantLog.scrollTop = assistantLog.scrollHeight;
+    }
+  }
+  assistantForm.addEventListener('submit', event => { event.preventDefault(); askAssistant(assistantInput.value); });
+  document.getElementById('clearAssistant').addEventListener('click', () => {
+    assistantLog.replaceChildren();
+    addChatMessage('Nieuw gesprek. Waar wil je mee aan de slag?', 'assistant');
+    assistantInput.focus();
+  });
+  document.querySelectorAll('[data-prompt]').forEach(button => button.addEventListener('click', () => {
+    assistantInput.value = button.dataset.prompt;
+    assistantInput.focus();
+  }));
   client.auth.getSession().then(({ data, error }) => {
     if (error) { displayMessage('Aanmelden is niet gelukt: ' + errText(error)); return; }
     if (data.session && (recoveryMode || hasRecoveryCallback())) return;
