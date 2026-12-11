@@ -177,6 +177,7 @@
   const assistantInput = document.getElementById('assistantInput');
   const assistantLog = document.getElementById('assistantLog');
   const assistantSend = document.getElementById('assistantSend');
+  const assistantHistory = [];
   function addChatMessage(text, role) {
     const bubble = document.createElement('div');
     bubble.className = 'chat-bubble ' + role;
@@ -194,13 +195,16 @@
     assistantSend.textContent = 'Even denken…';
     const pending = addChatMessage('Ik denk mee…', 'assistant');
     try {
-      const { data, error } = await client.functions.invoke('kompas-assistant', { body: { message } });
+      const messages = [...assistantHistory, { role: 'user', content: message }].slice(-8);
+      const { data, error } = await client.functions.invoke('kompas-assistant', { body: { messages } });
       if (error) {
         let detail = error.message || 'De assistent kon niet antwoorden.';
         try { const payload = await error.context?.json(); if (payload?.error) detail = payload.error; } catch {}
         throw new Error(detail);
       }
       pending.textContent = data?.answer || 'Ik kreeg geen antwoord terug. Probeer het opnieuw.';
+      if (data?.answer) assistantHistory.push({ role: 'user', content: message }, { role: 'assistant', content: data.answer });
+      if (assistantHistory.length > 8) assistantHistory.splice(0, assistantHistory.length - 8);
     } catch (error) {
       pending.textContent = error.message || 'De assistent is tijdelijk niet beschikbaar. Probeer het later opnieuw.';
     } finally {
@@ -213,6 +217,7 @@
   assistantForm.addEventListener('submit', event => { event.preventDefault(); askAssistant(assistantInput.value); });
   document.getElementById('clearAssistant').addEventListener('click', () => {
     assistantLog.replaceChildren();
+    assistantHistory.length = 0;
     addChatMessage('Nieuw gesprek. Waar wil je mee aan de slag?', 'assistant');
     assistantInput.focus();
   });
