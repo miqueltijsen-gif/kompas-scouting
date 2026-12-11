@@ -35,5 +35,5 @@ for(const m of members){const marks=dates.map(d=>statusLabel((attendances[d]||{}
 const csv='\uFEFF'+rows.map(row=>row.map(cell=>'"'+String(cell).replace(/"/g,'""')+'"').join(';')).join('\r\n');
 const blob=new Blob([csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='presentie-'+month+'.csv';a.click();URL.revokeObjectURL(url);toast('Maandoverzicht gedownload')
 }document.getElementById('dateLabel').textContent=`${today.toLocaleDateString('nl-NL',{weekday:'long',day:'numeric',month:'long'}).toUpperCase()} · WELPEN`;render();
-</script><script src="supabase-app.js?v=reset-fix-2"></script></body></html>
+</script><script src="supabase-app.js?v=assistant-1"></script></body></html>
 
